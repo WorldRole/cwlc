@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '*/10 * * * *'   # 每 10 分钟（GitHub 实际会有 0-15 分钟延迟）
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'scripts/**'
+      - '.github/workflows/refresh.yml'
 
 permissions:
   contents: write
