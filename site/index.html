@@ -1458,7 +1458,6 @@
     </div>
     <div class="dd-balls" id="ddBalls"></div>
     <div class="dd-stats" id="ddStats"></div>
-    <div class="dd-p1" id="ddP1"></div>
     <div class="table-wrap">
       <table class="dd-table">
         <thead><tr><th>奖项</th><th>中奖注数</th><th>单注奖金</th></tr></thead>
@@ -2401,10 +2400,6 @@ function openDrawDetail(no){
     + '<div class="st"><div class="k">奖池滚存</div><div class="v">' + (d.pool ? fmtYuan(d.pool) : '--') + '</div></div>'
     + '<div class="st"><div class="k">一等奖</div><div class="v">' + (d.p1n ? String(d.p1n) + ' 注' : '--') + '</div></div>'
     + '<div class="st"><div class="k">单注奖金</div><div class="v">' + (d.p1m ? fmtYuan(d.p1m) : '--') + '</div></div>';
-  $('#ddP1').innerHTML = (d.p1n || d.p1p)
-    ? (d.p1n ? String(d.p1n) + ' 注' : '') + (d.p1m ? ' · 单注 ' + fmtYuan(d.p1m) : '')
-      + (d.p1p ? '<br>' + esc(d.p1p) : '')
-    : '一等奖分布待同步';
 
   const names = {1:'一等奖',2:'二等奖',3:'三等奖',4:'四等奖',5:'五等奖',6:'六等奖',7:'福运奖',8:'二等奖特别奖',9:'六等奖翻番奖'};
   const fixed = {3:3000,4:200,5:10,6:5,7:5};
