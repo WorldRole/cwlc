@@ -4592,7 +4592,8 @@ function initAnalysis(){
   const ltxBtn = $('#ltxDetailBtn'), ltxGo = $('#ltxGotoDetail');
   function openLatestDetail(){
     const no = (HISTORY[0] && HISTORY[0].no) || '';
-    if(window.ssqGo){ window.ssqGo('d/' + no); } else { openDrawDetail(no); }
+    if(no){ openDrawDetail(no); }
+    else if(window.ssqGo){ window.ssqGo('latest'); }
   }
   if(ltxBtn) ltxBtn.addEventListener('click', openLatestDetail);
   if(ltxGo) ltxGo.addEventListener('click', openLatestDetail);
