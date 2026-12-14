@@ -4703,12 +4703,65 @@ initLog();
   const layer = document.getElementById('ssqLayer');
   const frame = document.getElementById('ssqFrame');
   let html = '', ready = false, pending = 'latest';
+  /* 把内页“往期”列表与运行时拉到的真实开奖对齐，避免内页数据停在导出版本期 */
+  function syncEmbedDraws(src){
+    try{
+      var tag = 'window.SSQ = ';
+      var p = src.indexOf(tag);
+      if(p < 0) return src;
+      p += tag.length;
+      var d = 0, j = p, q = false, esc = false, end = -1;
+      for(; j < src.length; j++){
+        var c = src.charAt(j);
+        if(q){
+          if(esc) esc = false;
+          else if(c === '\\') esc = true;
+          else if(c === '"') q = false;
+        }else{
+          if(c === '"') q = true;
+          else if(c === '{') d++;
+          else if(c === '}'){ d--; if(!d){ end = j + 1; break; } }
+        }
+      }
+      if(end < 0) return src;
+      var ssq = JSON.parse(src.slice(p, end));
+      var list = ssq.list || [], old = {}, PN = {1:'一等奖',2:'二等奖',3:'三等奖',4:'四等奖',
+        5:'五等奖',6:'六等奖',7:'七等奖',8:'二等奖特别奖',9:'六等奖翻番奖'}, WK = '日一二三四五六';
+      list.forEach(function(e){ old[e.c] = e; });
+      HISTORY.forEach(function(h){
+        var no = String(h.no || '');
+        if(!/^\d{7}$/.test(no) || !h.red || h.red.length !== 6) return;
+        var e = old[no] || {c: no}, ds = String(h.date || '').slice(0, 10);
+        if(ds){
+          e.d = ds;
+          var dd = new Date(ds + 'T00:00:00');
+          if(!isNaN(dd.getTime())) e.w = WK[dd.getDay()];
+        }
+        e.r = h.red.map(Number);
+        if(h.blue) e.b = h.blue;
+        if(h.sales != null) e.s = h.sales;
+        if(h.pool != null) e.p = h.pool;
+        if(h.p1p) e.prov = h.p1p;
+        if(h.prizes && h.prizes.length){
+          var rr = h.prizes.map(function(x){ return [x.type, PN[x.type] || '', Number(x.count), Number(x.amount)]; })
+            .filter(function(v){ return v[1]; })
+            .sort(function(a, b){ return a[0] - b[0]; })
+            .map(function(v){ return [v[1], v[2], v[3]]; });
+          if(rr.length) e.rows = rr;
+        }
+        old[no] = e;
+      });
+      ssq.list = Object.keys(old).map(function(k){ return old[k]; })
+        .sort(function(a, b){ return a.c < b.c ? -1 : 1; });
+      return src.slice(0, p) + JSON.stringify(ssq) + src.slice(end);
+    }catch(e){ return src; }
+  }
   function decode(){
     if(!html){
       const el = document.getElementById('ssqEmbedData');
       const b64 = el ? el.textContent.replace(/\s+/g,'') : '';
       if(!b64) return '<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px">数据加载失败，请刷新页面重试。</body></html>';
-      html = decodeURIComponent(escape(atob(b64)));
+      html = syncEmbedDraws(decodeURIComponent(escape(atob(b64))));
     }
     return html;
   }
