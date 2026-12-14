@@ -1,0 +1,54 @@
+name: build-pages
+
+# 只在 main 收到推送时构建发布；数据抓取由云电脑定时任务完成（小时级），
+# 不再使用 schedule，避免 GitHub 计划任务被限流导致数据滞后。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'scripts/**'
+      - 'analysis_data.json'
+      - 'analysis_archive.json'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SSQ_DIR: ${{ github.workspace }}
+      SSQ_HTML: ${{ github.workspace }}/site/index.html
+      SSQ_OUT: ${{ github.workspace }}/dist/index.html
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Inject data into page
+        run: python3 scripts/inject_analysis.py
+
+      - name: Build static output
+        run: |
+          mkdir -p dist
+          touch dist/.nojekyll
+          test -s dist/index.html
+
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          enable_jekyll: false
