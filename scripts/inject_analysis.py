@@ -151,6 +151,9 @@ if m_emb:
                 continue
             d = str(x.get('draw_date') or '')[:10]
             ent = dict(old.get(code) or {})
+            for _k, _dv in (('bonus', []), ('dl', ''), ('off', ''), ('vid', '')):
+                if _k not in ent:
+                    ent[_k] = list(_dv) if isinstance(_dv, list) else _dv
             ent['c'] = code
             ent['d'] = d
             try:
@@ -161,6 +164,13 @@ if m_emb:
                 ent.setdefault('w', '')
             ent['r'] = reds
             ent['b'] = blue
+            if not ent.get('dl') and d:
+                try:
+                    import datetime as _dt
+                    _dl = _dt.date(*[int(v) for v in d.split('-')]) + _dt.timedelta(days=60)
+                    ent['dl'] = '为%d年%02d月%02d日' % (_dl.year, _dl.month, _dl.day)
+                except Exception:
+                    pass
             if x.get('sales') not in (None, '', '_'):
                 ent['s'] = int(x['sales'])
             if x.get('pool_money') not in (None, '', '_'):
