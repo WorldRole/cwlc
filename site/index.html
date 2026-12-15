@@ -769,6 +769,10 @@
   .ltx-date{margin-top:6px;font-size:12px;color:#888f9d;}
   .ltx-badge{font-size:11px;padding:4px 9px;border-radius:8px;background:#fdeeec;color:#c8222f;
     border:1px solid rgba(232,56,79,.22);white-space:nowrap;}
+  .ltx-pending{background:#fff8e6;border:1px solid rgba(214,158,46,.35);border-left:3px solid #e0a72a;
+    border-radius:12px;padding:10px 12px;}
+  .ltx-pending-t{font-size:13px;font-weight:750;color:#8a5a06;letter-spacing:.2px;}
+  .ltx-pending-s{margin-top:3px;font-size:11.5px;line-height:1.6;color:#9a7a3c;}
   .ltx-balls{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;margin:16px 0 12px;}
   .ltx-plus{display:inline-flex;align-items:center;gap:6px;}
   .ltx-ball{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:750;
@@ -941,13 +945,17 @@
 
     <!-- ===== 最新开奖（移植自「双色球开奖数据」最新视图） ===== -->
     <div class="ltx" id="latestWrap">
+      <div class="ltx-pending" id="ltxPending" hidden>
+        <div class="ltx-pending-t" id="ltxPendingT">本期尚未公布</div>
+        <div class="ltx-pending-s" id="ltxPendingS"></div>
+      </div>
       <section class="ltx-card ltx-hero">
         <div class="ltx-top">
           <div>
             <div class="ltx-issue" id="ltxIssue">--</div>
             <div class="ltx-date" id="ltxDate">开奖日期 --</div>
           </div>
-          <div class="ltx-badge">最新开奖</div>
+          <div class="ltx-badge" id="ltxBadge">最新开奖</div>
         </div>
         <div class="ltx-balls" id="ltxBalls"></div>
         <div class="ltx-chips" id="ltxChips"></div>
@@ -1644,7 +1652,11 @@ function tick(){
   $('#cdTime').textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
   $('#cdDate').textContent = (t.getMonth()+1) + '月' + t.getDate() + '日 周' + '日一二三四五六'[t.getDay()] + ' 21:15';
 
-  /* 到点后先取真实开奖，取不到才用模拟号码兜底 */
+  /* 到点未公布：更新解释条，并继续尝试取真实开奖 */
+  if(!renderPending._t || Date.now() - renderPending._t > 15000){
+    renderPending._t = Date.now();
+    renderPending();
+  }
   checkDraw();
 }
 
@@ -1881,6 +1893,43 @@ function pullReal(n){
     if(mergeReal(list)) refreshAfterDraw();
     return list.length;
   });
+}
+
+/* 已过开奖时刻、本地仍没有该期：判断「第几期还没公布」 */
+function pendingInfo(){
+  const d = HISTORY[0];
+  let lastT = parseDrawTime(d.date);
+  if(!lastT) return null;
+  let no = d.no, t = nextDraw(lastT), guard = 0;
+  while(t && t.getTime() <= Date.now() && guard++ < 20){
+    no = issueOf(no, t);
+    lastT = t;
+    t = nextDraw(lastT);
+  }
+  if(no === d.no) return null;
+  return {no:no, time:lastT, waited:Date.now() - lastT.getTime(), prevNo:d.no, prevDate:String(d.date || '').slice(0,10)};
+}
+
+/* 到点未公布：给出解释，并明确下方是上一期数据 */
+function renderPending(){
+  const box = $('#ltxPending');
+  if(!box) return;
+  const badge = $('#ltxBadge');
+  const p = pendingInfo();
+  if(!p){
+    if(!box.hidden) box.hidden = true;
+    if(badge && badge.textContent !== '最新开奖') badge.textContent = '最新开奖';
+    return;
+  }
+  const mins = Math.max(0, Math.floor(p.waited / 60000));
+  const waitTxt = mins < 60 ? (mins + ' 分钟')
+    : (Math.floor(mins / 60) + ' 小时' + (mins % 60 ? ' ' + (mins % 60) + ' 分钟' : ''));
+  const t = $('#ltxPendingT'), s = $('#ltxPendingS');
+  t.textContent = '第 ' + p.no + ' 期尚未公布';
+  s.textContent = '下面展示的是第 ' + p.prevNo + ' 期（' + p.prevDate + '）的开奖结果，已等待 ' + waitTxt +
+    '；官方一般 21:20–21:50 更新，页面每分钟自动跟进，公布后自动切换。';
+  box.hidden = false;
+  if(badge) badge.textContent = '上一期';
 }
 
 /* 已过开奖时刻、但本地还没有这一期 */
@@ -2126,9 +2175,13 @@ function renderLatest(){
   }
   $('#ltxDetailBtn').textContent = '查看第 ' + d.no + ' 期完整详情';
 
-  /* 顶部倒计时：显示真实下一期期号 */
+  /* 到点未公布的解释条 */
+  renderPending();
+
+  /* 顶部倒计时：显示真实下一期期号（待公布时顺延一期） */
   (function(){
-    const n = Number(d.no);
+    const p = pendingInfo();
+    const n = p ? Number(p.no) : Number(d.no);
     if(n > 0 && $('#cdLabel')){
       $('#cdLabel').textContent = '曹蒙提醒距第 ' + (n + 1) + ' 期开奖';
     }
