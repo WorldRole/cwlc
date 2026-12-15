@@ -73,6 +73,7 @@
     font-variant-numeric:tabular-nums;
     text-shadow:0 2px 8px rgba(0,0,0,.18);
   }
+  .cd-time.waiting{font-size:19px;letter-spacing:2px;}
 
   /* ===== 卡片 ===== */
   main{position:relative;z-index:2;margin-top:-40px;padding:0 14px;display:flex;flex-direction:column;gap:12px;}
@@ -1642,15 +1643,25 @@ function nextDraw(from){
 
 function tick(){
   const now = new Date();
-  const t = nextDraw(now);
-  if(!t) return;
-  const diff = Math.max(0, t - now);
-  const pad = v => String(v).padStart(2,'0');
-  const h = Math.floor(diff/3600000);
-  const m = Math.floor(diff%3600000/60000);
-  const s = Math.floor(diff%60000/1000);
-  $('#cdTime').textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
-  $('#cdDate').textContent = (t.getMonth()+1) + '月' + t.getDate() + '日 周' + '日一二三四五六'[t.getDay()] + ' 21:15';
+  const pend = (typeof pendingInfo === 'function') ? pendingInfo() : null;
+  if(pend){
+    /* 开奖时刻已过、官方还没公布：倒计时区直接解释，不再跳成下一期的 72 小时 */
+    $('#cdTime').textContent = '待公布';
+    $('#cdTime').classList.add('waiting');
+    $('#cdLabel').textContent = '第 ' + pend.no + ' 期开奖结果待公布';
+    $('#cdDate').textContent = '官方一般 21:20–21:50 更新 · 已等待 ' + waitText(pend.waited);
+  }else{
+    const t = nextDraw(now);
+    if(!t) return;
+    const diff = Math.max(0, t - now);
+    const pad = v => String(v).padStart(2,'0');
+    const h = Math.floor(diff/3600000);
+    const m = Math.floor(diff%3600000/60000);
+    const s = Math.floor(diff%60000/1000);
+    $('#cdTime').classList.remove('waiting');
+    $('#cdTime').textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
+    $('#cdDate').textContent = (t.getMonth()+1) + '月' + t.getDate() + '日 周' + '日一二三四五六'[t.getDay()] + ' 21:15';
+  }
 
   /* 到点未公布：更新解释条，并继续尝试取真实开奖 */
   if(!renderPending._t || Date.now() - renderPending._t > 15000){
@@ -1895,6 +1906,14 @@ function pullReal(n){
   });
 }
 
+/* 已等待时长文案 */
+function waitText(ms){
+  const mins = Math.max(0, Math.floor(ms / 60000));
+  if(mins < 60) return mins + ' 分钟';
+  const h = Math.floor(mins / 60), m = mins % 60;
+  return h + ' 小时' + (m ? ' ' + m + ' 分钟' : '');
+}
+
 /* 已过开奖时刻、本地仍没有该期：判断「第几期还没公布」 */
 function pendingInfo(){
   const d = HISTORY[0];
@@ -1921,15 +1940,13 @@ function renderPending(){
     if(badge && badge.textContent !== '最新开奖') badge.textContent = '最新开奖';
     return;
   }
-  const mins = Math.max(0, Math.floor(p.waited / 60000));
-  const waitTxt = mins < 60 ? (mins + ' 分钟')
-    : (Math.floor(mins / 60) + ' 小时' + (mins % 60 ? ' ' + (mins % 60) + ' 分钟' : ''));
+  const waitTxt = waitText(p.waited);
   const t = $('#ltxPendingT'), s = $('#ltxPendingS');
-  t.textContent = '第 ' + p.no + ' 期尚未公布';
-  s.textContent = '下面展示的是第 ' + p.prevNo + ' 期（' + p.prevDate + '）的开奖结果，已等待 ' + waitTxt +
-    '；官方一般 21:20–21:50 更新，页面每分钟自动跟进，公布后自动切换。';
+  t.textContent = '第 ' + p.no + ' 期开奖结果尚未公布';
+  s.textContent = '当前显示的是第 ' + p.prevNo + ' 期（' + p.prevDate + '）的真实开奖，不是本期结果。' +
+    '官方一般 21:20–21:50 公布，已等待 ' + waitTxt + '，公布后本页自动切换。';
   box.hidden = false;
-  if(badge) badge.textContent = '上一期';
+  if(badge) badge.textContent = '上一期开奖';
 }
 
 /* 已过开奖时刻、但本地还没有这一期 */
@@ -2178,12 +2195,14 @@ function renderLatest(){
   /* 到点未公布的解释条 */
   renderPending();
 
-  /* 顶部倒计时：显示真实下一期期号（待公布时顺延一期） */
+  /* 顶部倒计时：待公布时提示第 X 期待公布，否则距下一期 */
   (function(){
     const p = pendingInfo();
-    const n = p ? Number(p.no) : Number(d.no);
-    if(n > 0 && $('#cdLabel')){
-      $('#cdLabel').textContent = '曹蒙提醒距第 ' + (n + 1) + ' 期开奖';
+    if(!$('#cdLabel')) return;
+    if(p){
+      $('#cdLabel').textContent = '第 ' + p.no + ' 期开奖结果待公布';
+    }else if(Number(d.no) > 0){
+      $('#cdLabel').textContent = '曹蒙提醒距第 ' + (Number(d.no) + 1) + ' 期开奖';
     }
   })();
 
