@@ -24,6 +24,7 @@ python3 scripts/inject_analysis.py || { echo "INJECT_FAIL"; exit 1; }
 
 echo "== 5) 产出 dist =="
 touch dist/.nojekyll
+python3 scripts/build_live_json.py || echo "LIVE_JSON_WARN"
 echo "DONE $(date '+%F %T') -> $DIR/dist/index.html"
 
 # crontab（每 10 分钟）：

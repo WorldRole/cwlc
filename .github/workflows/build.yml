@@ -52,6 +52,7 @@ jobs:
           mkdir -p dist
           touch dist/.nojekyll
           test -s dist/index.html
+          python3 scripts/build_live_json.py
 
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4
@@ -90,6 +91,9 @@ jobs:
 
       - name: Inject data into page
         run: python3 scripts/inject_analysis.py
+
+      - name: Build live json
+        run: python3 scripts/build_live_json.py
 
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4
