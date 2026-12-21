@@ -1,10 +1,14 @@
 name: build-pages
 
-# 只在 main 收到推送时构建发布；数据抓取由云电脑定时任务完成（小时级），
-# 不再使用 schedule，避免 GitHub 计划任务被限流导致数据滞后。
+# 两条链路：
+# 1) push / 手动触发 -> 只注入现有数据并发布 gh-pages
+# 2) schedule（每小时）-> 云端自己抓开奖数据入库 Supabase + 抓分析/资讯 + 注入 + 发布
+#    GitHub 的 schedule 会被限流，实际一天数次；云电脑存活时另有常驻守护跑得更勤。
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
   push:
     branches: [main]
     paths:
@@ -43,6 +47,44 @@ jobs:
           mkdir -p dist
           touch dist/.nojekyll
           test -s dist/index.html
+
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          force_orphan: true
+          enable_jekyll: false
+
+  refresh:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: refresh-data
+      cancel-in-progress: false
+    env:
+      SSQ_DIR: ${{ github.workspace }}
+      SSQ_HTML: ${{ github.workspace }}/site/index.html
+      SSQ_OUT: ${{ github.workspace }}/dist/index.html
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch latest draws into Supabase
+        run: bash scripts/fetch_ssq.sh || echo "SSQ_FETCH_WARN"
+
+      - name: Crawl analysis
+        run: python3 scripts/crawl_analysis.py || echo "ANALYSIS_WARN"
+
+      - name: Crawl news
+        run: python3 scripts/crawl_news.py || echo "NEWS_WARN"
+
+      - name: Inject data into page
+        run: python3 scripts/inject_analysis.py
 
       - name: Publish to gh-pages
         uses: peaceiris/actions-gh-pages@v4
