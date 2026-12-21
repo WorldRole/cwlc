@@ -7,6 +7,11 @@ name: build-pages
 
 on:
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: '同时跑一次抓数据刷新'
+        type: boolean
+        default: false
   schedule:
     - cron: '17 * * * *'
   push:
@@ -58,7 +63,7 @@ jobs:
           enable_jekyll: false
 
   refresh:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.refresh
     runs-on: ubuntu-latest
     concurrency:
       group: refresh-data
