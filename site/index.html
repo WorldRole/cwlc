@@ -881,7 +881,7 @@
     backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid rgba(17,20,26,.09);
     box-shadow:0 -4px 18px rgba(17,20,26,.06);padding-bottom:env(safe-area-inset-bottom);}
   .app-nav-in{max-width:480px;margin:0 auto;display:flex;align-items:stretch;}
-  .app-nav button{flex:1 1 0;min-width:0;border:0;background:none;font-family:inherit;
+  .app-nav [data-app="about"]{display:none!important;}.app-nav button{flex:1 1 0;min-width:0;border:0;background:none;font-family:inherit;
     font-size:11px;color:#8a9099;padding:8px 0 7px;cursor:pointer;white-space:nowrap;line-height:1.2;}
   .app-nav button .ic{display:block;width:18px;height:18px;margin:0 auto 3px;}
   .app-nav button .ic svg{display:block;width:18px;height:18px;stroke:currentColor;fill:none;
@@ -4869,6 +4869,7 @@ initLog();
     }catch(e){}
   }
   function go(route){
+    if(route === 'about') route = 'home';
     pending = route || 'latest';
     mark(pending);
     if(!ready){
